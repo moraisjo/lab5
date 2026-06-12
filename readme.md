@@ -81,8 +81,3 @@ De forma geral, os resultados indicam que uso excessivo de redes sociais, priva�
 Este trabalho demonstrou que é possível extrair insights relevantes sobre a relação entre redes sociais e saúde mental estudantil por meio de visualizações simples e objetivas. Os dados indicam que estudantes com uso moderado de redes sociais, sono adequado e baixo estresse tendem a apresentar melhores scores de saúde mental.
 
 Como limitação, o dataset é sintético e gerado para fins educacionais, o que reduz a capacidade de generalização dos resultados para populações reais. Estudos futuros poderiam aplicar técnicas de machine learning para identificar os fatores com maior poder preditivo sobre o bem-estar mental dos estudantes.
-
----
-
-*Arquivo do dashboard: `dashboard_lab04.html`*  
-*Script de geração: `gerar_dashboard.py`*
