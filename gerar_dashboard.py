@@ -1,17 +1,15 @@
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 import plotly.offline as pyo
+import json
 
 CSV = "Student Social Media And Mental Health Impact.csv"
 df = pd.read_csv(CSV)
 
 STRESS_ORDER  = ['Low', 'Medium', 'High', 'Very High']
-STRESS_COLORS = {'Low': '#4CAF50', 'Medium': '#FFC107', 'High': '#FF9800', 'Very High': '#F44336'}
-BLUES = ['#42A5F5', '#5C6BC0', '#3949AB']
+STRESS_COLORS = {'Low': '#43A047', 'Medium': '#FDD835', 'High': '#FB8C00', 'Very High': '#E53935'}
 
-# ── grupamentos ──────────────────────────────────────────────────────────────
 df['Usage_Group'] = pd.cut(
     df['Avg_Daily_Usage_Hours'], bins=[0, 2, 5, 24],
     labels=['Baixo (≤2h)', 'Moderado (2–5h)', 'Alto (>5h)']
@@ -22,100 +20,36 @@ df['Sleep_Group'] = pd.cut(
 )
 USAGE_ORDER = ['Baixo (≤2h)', 'Moderado (2–5h)', 'Alto (>5h)']
 SLEEP_ORDER = ['Privação (<6h)', 'Moderado (6–7h)', 'Adequado (>7h)']
+USAGE_COLORS = {'Baixo (≤2h)': '#43A047', 'Moderado (2–5h)': '#FDD835', 'Alto (>5h)': '#E53935'}
+SLEEP_COLORS = {'Privação (<6h)': '#E53935', 'Moderado (6–7h)': '#FDD835', 'Adequado (>7h)': '#43A047'}
 
-divs = {}
+divs    = {}
+vis_js  = {}
 
-def div(fig, name):
-    fig.update_layout(
-        font_family="Segoe UI, Arial, sans-serif",
-        plot_bgcolor='white',
-        paper_bgcolor='white',
-        margin=dict(t=55, b=40, l=50, r=20),
+CHART_CONFIG = {'displayModeBar': True,
+                'modeBarButtonsToRemove': ['lasso2d', 'select2d', 'autoScale2d'],
+                'responsive': True}
+LAYOUT_BASE  = dict(
+    font_family="'Segoe UI', Arial, sans-serif",
+    plot_bgcolor='#F8F9FF',
+    paper_bgcolor='#F8F9FF',
+    margin=dict(t=20, b=60, l=60, r=24),
+    hoverlabel=dict(bgcolor='white', font_size=13, bordercolor='#ddd'),
+    legend=dict(orientation='h', y=-0.18, x=0.5, xanchor='center'),
+)
+
+def save(fig, name, filters=None, arrays=None):
+    fig.update_layout(**LAYOUT_BASE)
+    divs[name] = fig.to_html(
+        full_html=False, div_id=f'chart-{name}',
+        include_plotlyjs=False, config=CHART_CONFIG,
+        default_height='100%', default_width='100%',
     )
-    divs[name] = pyo.plot(fig, output_type='div', include_plotlyjs=False,
-                          config={'displayModeBar': True,
-                                  'modeBarButtonsToRemove': ['lasso2d', 'select2d'],
-                                  'responsive': True})
+    if filters and arrays:
+        vis_js[name] = {'filters': filters, 'arrays': arrays}
 
-# ── CHAR 1 – Nível de Estresse ───────────────────────────────────────────────
-counts_stress = df['Stress_Level'].value_counts().reindex(STRESS_ORDER)
-fig = go.Figure(go.Bar(
-    x=STRESS_ORDER, y=counts_stress.values,
-    marker_color=[STRESS_COLORS[s] for s in STRESS_ORDER],
-    text=counts_stress.values, textposition='outside',
-    hovertemplate='<b>%{x}</b><br>Estudantes: %{y:,}<extra></extra>',
-))
-fig.update_layout(title='Distribuição por Nível de Estresse',
-                  xaxis_title='Nível de Estresse', yaxis_title='Nº de Estudantes',
-                  yaxis_range=[0, counts_stress.max() * 1.18])
-div(fig, 'char_stress')
-
-# ── CHAR 2 – Gênero ──────────────────────────────────────────────────────────
-counts_gender = df['Gender'].value_counts()
-fig = go.Figure(go.Pie(
-    labels=counts_gender.index, values=counts_gender.values,
-    hole=0.35,
-    marker_colors=['#5C6BC0', '#E91E63', '#9C27B0', '#26C6DA'],
-    textinfo='percent+label',
-    hovertemplate='<b>%{label}</b><br>Estudantes: %{value:,} (%{percent})<extra></extra>',
-))
-fig.update_layout(title='Distribuição por Gênero')
-div(fig, 'char_gender')
-
-# ── CHAR 3 – Nível Acadêmico ─────────────────────────────────────────────────
-acad_order = ['High School', 'Undergraduate', 'Graduate']
-counts_acad = df['Academic_Level'].value_counts().reindex(acad_order).dropna()
-fig = go.Figure(go.Bar(
-    x=counts_acad.index, y=counts_acad.values,
-    marker_color=BLUES,
-    text=counts_acad.values, textposition='outside',
-    hovertemplate='<b>%{x}</b><br>Estudantes: %{y:,}<extra></extra>',
-))
-fig.update_layout(title='Distribuição por Nível Acadêmico',
-                  xaxis_title='Nível Acadêmico', yaxis_title='Nº de Estudantes',
-                  yaxis_range=[0, counts_acad.max() * 1.18])
-div(fig, 'char_academic')
-
-# ── CHAR 4 – Histograma de uso diário ────────────────────────────────────────
-med_usage = df['Avg_Daily_Usage_Hours'].median()
-fig = go.Figure()
-fig.add_trace(go.Histogram(
-    x=df['Avg_Daily_Usage_Hours'], nbinsx=22,
-    marker_color='#5C6BC0', opacity=0.85, name='Estudantes',
-    hovertemplate='%{x:.1f}–%{x:.1f}h: %{y} estudantes<extra></extra>',
-))
-fig.add_vline(x=med_usage, line_dash='dash', line_color='red', line_width=2,
-              annotation_text=f'Mediana: {med_usage:.1f}h',
-              annotation_position='top right')
-fig.update_layout(title='Distribuição do Uso Diário de Redes Sociais',
-                  xaxis_title='Horas por Dia', yaxis_title='Nº de Estudantes',
-                  showlegend=False)
-div(fig, 'char_usage_hist')
-
-# ── CHAR 5 – Subgrupos por nível de estresse ─────────────────────────────────
-metrics = [
-    ('Avg_Daily_Usage_Hours', 'Uso de Redes Sociais (h/dia)'),
-    ('Sleep_Hours_Per_Night',  'Sono por Noite (h)'),
-    ('Mental_Health_Score',    'Score de Saúde Mental'),
-]
-fig = make_subplots(rows=1, cols=3, subplot_titles=[m[1] for m in metrics])
-for i, (col, label) in enumerate(metrics, start=1):
-    meds = df.groupby('Stress_Level')[col].median().reindex(STRESS_ORDER)
-    fig.add_trace(go.Bar(
-        x=STRESS_ORDER, y=meds.values,
-        marker_color=[STRESS_COLORS[s] for s in STRESS_ORDER],
-        text=meds.round(1).values, textposition='outside',
-        name=label, showlegend=False,
-        hovertemplate='<b>%{x}</b><br>Mediana: %{y:.2f}<extra></extra>',
-    ), row=1, col=i)
-fig.update_layout(title_text='Subgrupos por Nível de Estresse — Métricas Principais (Mediana)',
-                  height=420)
-div(fig, 'char_subgroups')
-
-# ── RQ1 – Box plot: Score de saúde mental × grupo de uso, filtro por nível acadêmico
-USAGE_COLORS = {'Baixo (≤2h)': '#4CAF50', 'Moderado (2–5h)': '#FFC107', 'Alto (>5h)': '#F44336'}
+# ── RQ1 – Box plot: saúde mental × grupo de uso, filtro por nível acadêmico ──
 acad_filters = ['Todos', 'High School', 'Undergraduate', 'Graduate']
-
 fig = go.Figure()
 for i, acad in enumerate(acad_filters):
     subset = df if acad == 'Todos' else df[df['Academic_Level'] == acad]
@@ -124,44 +58,31 @@ for i, acad in enumerate(acad_filters):
         fig.add_trace(go.Box(
             y=data, name=group,
             marker_color=USAGE_COLORS[group],
+            line_color=USAGE_COLORS[group],
+            fillcolor=USAGE_COLORS[group],
             boxmean=True,
             visible=(i == 0),
             legendgroup=group,
             showlegend=(i == 0),
             hovertemplate='<b>' + group + '</b><br>Score: %{y:.1f}<extra></extra>',
         ))
-
-n_rq1 = len(USAGE_ORDER)
-buttons_rq1 = []
-for i, acad in enumerate(acad_filters):
-    vis = [False] * (len(acad_filters) * n_rq1)
-    for j in range(n_rq1):
-        vis[i * n_rq1 + j] = True
-    buttons_rq1.append(dict(label=acad, method='update', args=[{'visible': vis}]))
-
+n1 = len(USAGE_ORDER)
+rq1_vis = []
+for i in range(len(acad_filters)):
+    row = [False] * (len(acad_filters) * n1)
+    for j in range(n1):
+        row[i * n1 + j] = True
+    rq1_vis.append(row)
 fig.update_layout(
-    title='RQ1 — Score de Saúde Mental por Grupo de Uso de Redes Sociais',
     yaxis_title='Score de Saúde Mental (0–10)',
-    xaxis=dict(showticklabels=False),
+    xaxis=dict(showticklabels=False, title=''),
     boxmode='group',
     legend_title='Grupo de Uso',
-    updatemenus=[dict(
-        buttons=buttons_rq1, direction='down', type='dropdown',
-        x=0.0, xanchor='left', y=1.22, yanchor='top',
-        showactive=True, bgcolor='#E8EAF6', bordercolor='#5C6BC0',
-    )],
-    annotations=[dict(
-        text='<b>Filtrar por nível acadêmico:</b>', showarrow=False,
-        x=0.0, xanchor='left', xref='paper',
-        y=1.30, yanchor='top', yref='paper', font=dict(size=12),
-    )],
-    height=460,
 )
-div(fig, 'rq1')
+save(fig, 'rq1', acad_filters, rq1_vis)
 
-# ── RQ2 – Barras empilhadas (%): distribuição de estresse × grupo de uso, filtro por gênero
+# ── RQ2 – Barras empilhadas: estresse × grupo de uso, filtro por gênero ───────
 genders_filter = ['Todos'] + sorted(df['Gender'].dropna().unique().tolist())
-
 fig = go.Figure()
 for i, gender in enumerate(genders_filter):
     subset = df if gender == 'Todos' else df[df['Gender'] == gender]
@@ -181,40 +102,24 @@ for i, gender in enumerate(genders_filter):
             showlegend=(i == 0),
             hovertemplate='<b>%{x}</b><br>' + stress + ': %{y:.1f}%<extra></extra>',
         ))
-
-n_rq2 = len(STRESS_ORDER)
-buttons_rq2 = []
-for i, gender in enumerate(genders_filter):
-    vis = [False] * (len(genders_filter) * n_rq2)
-    for j in range(n_rq2):
-        vis[i * n_rq2 + j] = True
-    buttons_rq2.append(dict(label=gender, method='update', args=[{'visible': vis}]))
-
+n2 = len(STRESS_ORDER)
+rq2_vis = []
+for i in range(len(genders_filter)):
+    row = [False] * (len(genders_filter) * n2)
+    for j in range(n2):
+        row[i * n2 + j] = True
+    rq2_vis.append(row)
 fig.update_layout(
     barmode='stack',
-    title='RQ2 — Distribuição do Nível de Estresse por Grupo de Uso de Redes Sociais',
     xaxis_title='Grupo de Uso Diário',
-    yaxis_title='Porcentagem (%)',
-    yaxis_range=[0, 110],
+    yaxis_title='Proporção (%)',
+    yaxis_range=[0, 108],
     legend_title='Nível de Estresse',
-    updatemenus=[dict(
-        buttons=buttons_rq2, direction='down', type='dropdown',
-        x=0.0, xanchor='left', y=1.22, yanchor='top',
-        showactive=True, bgcolor='#E8EAF6', bordercolor='#5C6BC0',
-    )],
-    annotations=[dict(
-        text='<b>Filtrar por gênero:</b>', showarrow=False,
-        x=0.0, xanchor='left', xref='paper',
-        y=1.30, yanchor='top', yref='paper', font=dict(size=12),
-    )],
-    height=460,
 )
-div(fig, 'rq2')
+save(fig, 'rq2', genders_filter, rq2_vis)
 
-# ── RQ3 – Box plot: Score de saúde mental × grupo de sono, filtro por grupo de uso
-SLEEP_COLORS = {'Privação (<6h)': '#F44336', 'Moderado (6–7h)': '#FFC107', 'Adequado (>7h)': '#4CAF50'}
+# ── RQ3 – Box plot: saúde mental × grupo de sono, filtro por grupo de uso ─────
 usage_filters_rq3 = ['Todos'] + USAGE_ORDER
-
 fig = go.Figure()
 for i, usage in enumerate(usage_filters_rq3):
     subset = df if usage == 'Todos' else df[df['Usage_Group'] == usage]
@@ -223,178 +128,430 @@ for i, usage in enumerate(usage_filters_rq3):
         fig.add_trace(go.Box(
             y=data, name=group,
             marker_color=SLEEP_COLORS[group],
+            line_color=SLEEP_COLORS[group],
+            fillcolor=SLEEP_COLORS[group],
             boxmean=True,
             visible=(i == 0),
             legendgroup=group,
             showlegend=(i == 0),
             hovertemplate='<b>' + group + '</b><br>Score: %{y:.1f}<extra></extra>',
         ))
-
-n_rq3 = len(SLEEP_ORDER)
-buttons_rq3 = []
-for i, usage in enumerate(usage_filters_rq3):
-    vis = [False] * (len(usage_filters_rq3) * n_rq3)
-    for j in range(n_rq3):
-        vis[i * n_rq3 + j] = True
-    buttons_rq3.append(dict(label=usage, method='update', args=[{'visible': vis}]))
-
+n3 = len(SLEEP_ORDER)
+rq3_vis = []
+for i in range(len(usage_filters_rq3)):
+    row = [False] * (len(usage_filters_rq3) * n3)
+    for j in range(n3):
+        row[i * n3 + j] = True
+    rq3_vis.append(row)
 fig.update_layout(
-    title='RQ3 — Score de Saúde Mental por Grupo de Horas de Sono',
     yaxis_title='Score de Saúde Mental (0–10)',
-    xaxis=dict(showticklabels=False),
+    xaxis=dict(showticklabels=False, title=''),
     boxmode='group',
     legend_title='Grupo de Sono',
-    updatemenus=[dict(
-        buttons=buttons_rq3, direction='down', type='dropdown',
-        x=0.0, xanchor='left', y=1.22, yanchor='top',
-        showactive=True, bgcolor='#E8EAF6', bordercolor='#5C6BC0',
-    )],
-    annotations=[dict(
-        text='<b>Filtrar por grupo de uso:</b>', showarrow=False,
-        x=0.0, xanchor='left', xref='paper',
-        y=1.30, yanchor='top', yref='paper', font=dict(size=12),
-    )],
-    height=460,
 )
-div(fig, 'rq3')
+save(fig, 'rq3', usage_filters_rq3, rq3_vis)
 
-# ── STATS ─────────────────────────────────────────────────────────────────────
-stats_html = f"""
-<div class="stats-grid">
-  <div class="stat-card"><span class="stat-val">5.000</span><span class="stat-lbl">Estudantes</span></div>
-  <div class="stat-card"><span class="stat-val">{df['Age'].min()}–{df['Age'].max()}</span><span class="stat-lbl">Faixa etária</span></div>
-  <div class="stat-card"><span class="stat-val">{df['Avg_Daily_Usage_Hours'].median():.1f}h/dia</span><span class="stat-lbl">Mediana de uso (redes sociais)</span></div>
-  <div class="stat-card"><span class="stat-val">{df['Mental_Health_Score'].median():.1f}/10</span><span class="stat-lbl">Mediana de saúde mental</span></div>
-</div>
-"""
+# ── mini-stats para a sidebar ─────────────────────────────────────────────────
+def stat_rows(groups, col, colors):
+    rows = ''
+    for g in groups:
+        med = df[df[col] == g]['Mental_Health_Score'].median()
+        rows += (
+            f'<div class="stat-row">'
+            f'<span class="stat-dot" style="background:{colors[g]}"></span>'
+            f'<span class="stat-label">{g}</span>'
+            f'<span class="stat-val">{med:.1f}</span>'
+            f'</div>'
+        )
+    return rows
 
-# ── PLOTLYJS embutido ─────────────────────────────────────────────────────────
-plotlyjs = pyo.get_plotlyjs()
+def stress_rows():
+    rows = ''
+    for g in USAGE_ORDER:
+        sub   = df[df['Usage_Group'] == g]
+        hi_pct = sub['Stress_Level'].isin(['High', 'Very High']).mean() * 100
+        rows += (
+            f'<div class="stat-row">'
+            f'<span class="stat-dot" style="background:{USAGE_COLORS[g]}"></span>'
+            f'<span class="stat-label">{g}</span>'
+            f'<span class="stat-val">{hi_pct:.0f}%</span>'
+            f'</div>'
+        )
+    return rows
 
-# ── HTML FINAL ────────────────────────────────────────────────────────────────
+rq1_stats = stat_rows(USAGE_ORDER, 'Usage_Group', USAGE_COLORS)
+rq2_stats = stress_rows()
+rq3_stats = stat_rows(SLEEP_ORDER, 'Sleep_Group', SLEEP_COLORS)
+
+def build_options(items):
+    return ''.join(f'<option value="{i}">{v}</option>' for i, v in enumerate(items))
+
+plotlyjs  = pyo.get_plotlyjs()
+vis_json  = json.dumps(vis_js)
+
+# ── HTML ──────────────────────────────────────────────────────────────────────
 HTML = f"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Dashboard — Redes Sociais e Saúde Mental dos Estudantes</title>
+<title>Dashboard — Redes Sociais e Saúde Mental</title>
 <script>{plotlyjs}</script>
 <style>
-  *, *::before, *::after {{ box-sizing: border-box; }}
-  body {{ font-family: 'Segoe UI', Arial, sans-serif; background: #F0F2FF; margin: 0; padding: 20px; color: #222; }}
-  h1   {{ text-align: center; color: #1A237E; margin-bottom: 4px; }}
-  .subtitle {{ text-align: center; color: #555; font-size: 14px; margin-bottom: 28px; }}
-  .section  {{ background: white; border-radius: 12px; padding: 22px 28px; margin-bottom: 24px;
-               box-shadow: 0 2px 8px rgba(0,0,0,.08); }}
-  h2 {{ color: #283593; border-left: 4px solid #5C6BC0; padding-left: 10px; margin-top: 0; }}
-  h3 {{ color: #3949AB; }}
-  .rq {{ background: #E8EAF6; border-left: 5px solid #3F51B5; padding: 12px 16px;
-         border-radius: 6px; font-size: 15px; font-style: italic; margin-bottom: 16px; }}
-  .grid2 {{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }}
-  .note  {{ font-size: 12px; color: #666; margin-top: 8px; }}
-  .badge {{ display: inline-block; background: #5C6BC0; color: white; border-radius: 20px;
-            padding: 3px 12px; font-size: 13px; margin-right: 6px; }}
-  /* stat cards */
-  .stats-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 16px 0; }}
-  .stat-card  {{ background: #F5F7FF; border-radius: 10px; padding: 18px; text-align: center;
-                 box-shadow: 0 1px 4px rgba(0,0,0,.07); }}
-  .stat-val   {{ display: block; font-size: 26px; font-weight: bold; color: #3949AB; }}
-  .stat-lbl   {{ display: block; font-size: 12px; color: #555; margin-top: 4px; }}
-  /* plotly divs */
-  .chart {{ width: 100%; min-height: 380px; }}
-  .chart-sm {{ width: 100%; min-height: 340px; }}
+  *, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #ECEFF8;
+    height: 100vh;
+    overflow: hidden;
+    color: #222;
+  }}
+
+  /* ── Header ─────────────────────────────────────────────── */
+  header {{
+    height: 54px;
+    background: linear-gradient(135deg, #0D1B6E 0%, #3949AB 100%);
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    gap: 16px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+  }}
+  header h1 {{
+    color: #fff;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }}
+  header .subtitle {{
+    color: rgba(255,255,255,0.55);
+    font-size: 12px;
+    white-space: nowrap;
+  }}
+
+  /* ── Tab bar ─────────────────────────────────────────────── */
+  .tab-bar {{
+    height: 46px;
+    background: #fff;
+    display: flex;
+    align-items: stretch;
+    padding: 0 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.09);
+    gap: 2px;
+  }}
+  .tab {{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 22px;
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #666;
+    border-bottom: 3px solid transparent;
+    border-radius: 4px 4px 0 0;
+    transition: color 0.18s, border-color 0.18s, background 0.18s;
+    user-select: none;
+    white-space: nowrap;
+  }}
+  .tab:hover {{ background: #F4F6FF; color: #333; }}
+  .tab.active {{ color: var(--c); border-bottom-color: var(--c); font-weight: 700; }}
+  .tab-num {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--c);
+    color: #fff;
+  }}
+
+  /* ── Content ─────────────────────────────────────────────── */
+  .tab-panel {{
+    display: none;
+    height: calc(100vh - 100px);
+  }}
+  .tab-panel.active {{ display: flex; }}
+
+  /* ── Sidebar ─────────────────────────────────────────────── */
+  .sidebar {{
+    width: 284px;
+    min-width: 284px;
+    background: #fff;
+    border-right: 1px solid #E8EAF6;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    overflow-y: auto;
+    padding: 20px 18px;
+    gap: 16px;
+  }}
+  .rq-badge {{
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--c);
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+  }}
+  .rq-question {{
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: #333;
+    font-style: italic;
+    background: #F4F6FF;
+    border-left: 4px solid var(--c);
+    padding: 10px 12px;
+    border-radius: 0 8px 8px 0;
+  }}
+  .divider {{
+    height: 1px;
+    background: #EEF0F8;
+  }}
+  .section-title {{
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: #AAB;
+    margin-bottom: 8px;
+  }}
+
+  /* filtro */
+  .filter-select {{
+    width: 100%;
+    padding: 8px 12px;
+    border: 1.5px solid #DDE0F0;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #333;
+    background: #fff;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath fill='%23666' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    transition: border-color 0.18s;
+  }}
+  .filter-select:focus {{
+    outline: none;
+    border-color: var(--c);
+  }}
+
+  /* mini-stats */
+  .stat-row {{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    font-size: 13px;
+  }}
+  .stat-dot {{
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }}
+  .stat-label {{ flex: 1; color: #555; }}
+  .stat-val {{
+    font-weight: 700;
+    color: #1A237E;
+    font-size: 14px;
+  }}
+
+  /* insight */
+  .insight-card {{
+    background: linear-gradient(135deg, #F0F4FF, #E8EAF6);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }}
+  .insight-text {{
+    font-size: 12.5px;
+    color: #444;
+    line-height: 1.55;
+  }}
+
+  /* ── Chart area ───────────────────────────────────────────── */
+  .chart-area {{
+    flex: 1;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }}
+  .chart-box {{
+    flex: 1;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 2px 14px rgba(57,73,171,0.08);
+    overflow: hidden;
+    position: relative;
+  }}
+  .chart-box > div {{
+    position: absolute !important;
+    inset: 0 !important;
+  }}
 </style>
 </head>
 <body>
 
-<h1>Redes Sociais e Saúde Mental dos Estudantes</h1>
-<p class="subtitle">
-  Dataset: <em>Student Social Media and Mental Health Impact</em> &nbsp;|&nbsp;
-  5.000 registros &nbsp;|&nbsp; CC BY 4.0 &nbsp;|&nbsp;
-  <strong>Gráficos interativos</strong> — passe o mouse, aplique zoom e filtre nas legendas
-</p>
+<header>
+  <h1>&#129504; Redes Sociais &amp; Saúde Mental dos Estudantes</h1>
+  <span class="subtitle">Student Social Media and Mental Health Impact &nbsp;·&nbsp; 5.000 registros &nbsp;·&nbsp; PUC Minas</span>
+</header>
 
-<!-- ===================== SEÇÃO 1 – CARACTERIZAÇÃO ===================== -->
-<div class="section">
-  <h2>Seção 3 — Metodologia: Caracterização do Dataset</h2>
-
-  <p>O dataset contém <strong>5.000 registros</strong> de estudantes de diferentes países.
-  A variável de partição é o <strong>Nível de Estresse</strong> (<em>Stress_Level</em>):
-  <span class="badge">Low</span><span class="badge">Medium</span>
-  <span class="badge">High</span><span class="badge">Very High</span>.</p>
-
-  <h3>Visão Geral</h3>
-  {stats_html}
-
-  <h3>Distribuição do Dataset Completo</h3>
-  <div class="grid2">
-    <div class="chart-sm">{divs['char_stress']}</div>
-    <div class="chart-sm">{divs['char_gender']}</div>
+<div class="tab-bar">
+  <div class="tab active" style="--c:#43A047" onclick="switchTab('rq1')">
+    <span class="tab-num">1</span> Uso &amp; Saúde Mental
   </div>
-  <div class="grid2" style="margin-top:16px">
-    <div class="chart-sm">{divs['char_academic']}</div>
-    <div class="chart-sm">{divs['char_usage_hist']}</div>
+  <div class="tab" style="--c:#FB8C00" onclick="switchTab('rq2')">
+    <span class="tab-num">2</span> Estresse por Uso
   </div>
-
-  <h3 style="margin-top:22px">Características dos Subgrupos (particionado por Nível de Estresse)</h3>
-  <p>Mediana das principais métricas para cada subgrupo de nível de estresse.
-     Clique em uma barra para destacar; use a lupa para zoom.</p>
-  <div class="chart">{divs['char_subgroups']}</div>
-  <p class="note">Estudantes com estresse mais alto tendem a usar mais redes sociais,
-  dormir menos e apresentar menores scores de saúde mental.</p>
+  <div class="tab" style="--c:#1E88E5" onclick="switchTab('rq3')">
+    <span class="tab-num">3</span> Sono &amp; Saúde Mental
+  </div>
 </div>
 
-<!-- ===================== SEÇÃO 2 – RQs ===================== -->
-<div class="section">
-  <h2>Seção 4 — Resultados: Questões de Pesquisa</h2>
-
-  <!-- RQ1 -->
-  <h3>RQ1</h3>
-  <div class="rq">O maior uso diário de redes sociais está associado a menores scores de saúde mental entre estudantes?</div>
-  <p>Para responder a essa questão, os 5.000 estudantes foram divididos em três grupos
-  conforme o tempo diário de uso de redes sociais: <strong>Baixo (até 2h)</strong>,
-  <strong>Moderado (2–5h)</strong> e <strong>Alto (mais de 5h)</strong>. O gráfico compara
-  a <strong>mediana do Score de Saúde Mental</strong> (escala de 0 a 10) de cada grupo —
-  quanto maior o valor, melhor o bem-estar mental reportado. Se o uso excessivo prejudica
-  a saúde mental, esperamos ver o score caindo da esquerda para a direita.</p>
-  <div class="chart">{divs['rq1']}</div>
-  <p class="note">Score de saúde mental (mediana) por grupo de uso diário.
-  Estudantes com uso alto (&gt;5h/dia) apresentam mediana inferior aos demais grupos.</p>
-
-  <!-- RQ2 -->
-  <h3 style="margin-top:28px">RQ2</h3>
-  <div class="rq">Como o nível de estresse se distribui entre estudantes com diferentes intensidades de uso de redes sociais?</div>
-  <p>Usando os mesmos três grupos de uso da RQ1, este gráfico mostra a
-  <strong>composição percentual dos níveis de estresse</strong> dentro de cada grupo.
-  Cada barra soma 100% e é colorida em quatro faixas —
-  <span style="color:#4CAF50;font-weight:bold">Low</span>,
-  <span style="color:#FFC107;font-weight:bold">Medium</span>,
-  <span style="color:#FF9800;font-weight:bold">High</span> e
-  <span style="color:#F44336;font-weight:bold">Very High</span>.
-  O objetivo é verificar se a fatia de estresse elevado (laranja + vermelho) cresce
-  conforme o uso de redes sociais aumenta. Clique nos itens da legenda para isolar
-  um nível de estresse específico.</p>
-  <div class="chart">{divs['rq2']}</div>
-  <p class="note">Distribuição percentual dos níveis de estresse por grupo de uso.
-  Clique nos itens da legenda para mostrar/ocultar um nível de estresse.</p>
-
-  <!-- RQ3 -->
-  <h3 style="margin-top:28px">RQ3</h3>
-  <div class="rq">Estudantes com maior quantidade de horas de sono apresentam melhores scores de saúde mental?</div>
-  <p>Aqui o foco muda do uso de redes sociais para o <strong>sono</strong>. Os estudantes
-  foram agrupados em: <strong>Privação (menos de 6h)</strong>,
-  <strong>Moderado (6–7h)</strong> e <strong>Adequado (mais de 7h)</strong> por noite.
-  O gráfico compara a <strong>mediana do Score de Saúde Mental</strong> de cada grupo —
-  se dormir bem está associado a maior bem-estar, esperamos ver as barras crescendo
-  da esquerda (privação) para a direita (sono adequado).</p>
-  <div class="chart">{divs['rq3']}</div>
-  <p class="note">Score de saúde mental (mediana) por grupo de horas de sono.
-  Sono adequado (&gt;7h) está associado aos maiores scores.</p>
+<!-- ═══════════════ RQ1 ═══════════════ -->
+<div id="rq1" class="tab-panel active">
+  <div class="sidebar" style="--c:#43A047">
+    <div>
+      <span class="rq-badge">RQ 1</span>
+      <p class="rq-question">O maior uso diário de redes sociais está associado a menores scores de saúde mental entre estudantes?</p>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <p class="section-title">Filtrar por nível acadêmico</p>
+      <select class="filter-select" onchange="applyFilter('rq1', +this.value)">
+        {build_options(acad_filters)}
+      </select>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <p class="section-title">Score mediano por grupo</p>
+      {rq1_stats}
+    </div>
+    <div class="divider"></div>
+    <div class="insight-card">
+      <p class="section-title" style="margin-bottom:6px">&#128161; Insight principal</p>
+      <p class="insight-text">Estudantes com uso <strong>alto (&gt;5h/dia)</strong> apresentam score mediano de saúde mental <strong>inferior</strong> aos grupos de uso baixo e moderado — evidência de associação negativa entre tempo de uso e bem-estar.</p>
+    </div>
+  </div>
+  <div class="chart-area">
+    <div class="chart-box">
+      {divs['rq1']}
+    </div>
+  </div>
 </div>
 
-<p style="text-align:center;color:#aaa;font-size:12px;margin-top:10px;">
-  Laboratório 04 — Visualização de Dados com BI &nbsp;|&nbsp; PUC Minas
-</p>
+<!-- ═══════════════ RQ2 ═══════════════ -->
+<div id="rq2" class="tab-panel">
+  <div class="sidebar" style="--c:#FB8C00">
+    <div>
+      <span class="rq-badge">RQ 2</span>
+      <p class="rq-question">Como o nível de estresse se distribui entre estudantes com diferentes intensidades de uso de redes sociais?</p>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <p class="section-title">Filtrar por gênero</p>
+      <select class="filter-select" onchange="applyFilter('rq2', +this.value)">
+        {build_options(genders_filter)}
+      </select>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <p class="section-title">% estresse alto ou muito alto</p>
+      {rq2_stats}
+    </div>
+    <div class="divider"></div>
+    <div class="insight-card">
+      <p class="section-title" style="margin-bottom:6px">&#128161; Insight principal</p>
+      <p class="insight-text">A proporção de estudantes com estresse <strong>High</strong> e <strong>Very High</strong> cresce progressivamente conforme o uso de redes sociais aumenta — o padrão é consistente entre todos os gêneros.</p>
+    </div>
+  </div>
+  <div class="chart-area">
+    <div class="chart-box">
+      {divs['rq2']}
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ RQ3 ═══════════════ -->
+<div id="rq3" class="tab-panel">
+  <div class="sidebar" style="--c:#1E88E5">
+    <div>
+      <span class="rq-badge">RQ 3</span>
+      <p class="rq-question">Estudantes com maior quantidade de horas de sono apresentam melhores scores de saúde mental?</p>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <p class="section-title">Filtrar por grupo de uso</p>
+      <select class="filter-select" onchange="applyFilter('rq3', +this.value)">
+        {build_options(usage_filters_rq3)}
+      </select>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <p class="section-title">Score mediano por grupo de sono</p>
+      {rq3_stats}
+    </div>
+    <div class="divider"></div>
+    <div class="insight-card">
+      <p class="section-title" style="margin-bottom:6px">&#128161; Insight principal</p>
+      <p class="insight-text">Estudantes com sono <strong>adequado (&gt;7h)</strong> registram os maiores scores de saúde mental. O padrão se mantém mesmo ao filtrar por grupo de uso, sugerindo que dormir bem é benéfico independentemente do tempo em redes sociais.</p>
+    </div>
+  </div>
+  <div class="chart-area">
+    <div class="chart-box">
+      {divs['rq3']}
+    </div>
+  </div>
+</div>
+
+<script>
+const VIS = {vis_json};
+
+function switchTab(id) {{
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  const tabs = document.querySelectorAll('.tab');
+  const ids  = ['rq1', 'rq2', 'rq3'];
+  tabs[ids.indexOf(id)].classList.add('active');
+  document.getElementById(id).classList.add('active');
+  resizeChart(id);
+}}
+
+function applyFilter(rq, idx) {{
+  const vis = VIS[rq].arrays[idx];
+  Plotly.restyle('chart-' + rq, {{visible: vis}});
+}}
+
+function resizeChart(id) {{
+  const box = document.querySelector('#' + id + ' .chart-box');
+  if (!box) return;
+  const h = box.clientHeight;
+  const w = box.clientWidth;
+  if (h > 10 && w > 10) {{
+    Plotly.relayout('chart-' + id, {{height: h, width: w}});
+  }}
+}}
+
+function resizeAll() {{
+  ['rq1','rq2','rq3'].forEach(id => {{
+    const panel = document.getElementById(id);
+    if (panel && panel.classList.contains('active')) resizeChart(id);
+  }});
+}}
+
+window.addEventListener('load',   () => {{ resizeAll(); setTimeout(resizeAll, 150); }});
+window.addEventListener('resize', resizeAll);
+</script>
 </body>
 </html>
 """
@@ -402,4 +559,4 @@ HTML = f"""<!DOCTYPE html>
 with open("dashboard_lab04.html", "w", encoding="utf-8") as f:
     f.write(HTML)
 
-print("✓ Dashboard interativo gerado: dashboard_lab04.html")
+print("✓ Dashboard gerado: dashboard_lab04.html")

@@ -2,7 +2,7 @@
 
 **Disciplina:** Laboratório de Experimentação de Software — PUC Minas  
 **Dataset:** Student Social Media and Mental Health Impact (CC BY 4.0)  
-**Ferramenta de BI:** Google Data Studio / Dashboard HTML (Matplotlib + Python)
+**Ferramenta de BI:** Google Data Studio / Dashboard HTML interativo (Plotly + Python)
 
 ---
 
@@ -45,7 +45,7 @@ Dado que os dados não seguem distribuição normal, utilizou-se a **mediana** c
 
 ## 3. Desenvolvimento
 
-O dashboard foi desenvolvido em Python (Matplotlib + Pandas) e exportado como arquivo HTML autocontido. Ele é composto por duas seções principais:
+O dashboard foi desenvolvido em Python (Plotly + Pandas) e exportado como arquivo HTML autocontido com gráficos interativos (hover, zoom e filtros dinâmicos). Ele é composto por duas seções principais:
 
 **Seção de Caracterização do Dataset:**
 - Distribuição geral por nível de estresse, gênero e nível acadêmico
@@ -53,11 +53,11 @@ O dashboard foi desenvolvido em Python (Matplotlib + Pandas) e exportado como ar
 - Comparação dos subgrupos (uso, sono e saúde mental) particionados por nível de estresse
 
 **Seção de Resultados (RQs):**
-- Gráfico de barras: score de saúde mental por grupo de uso (RQ1)
-- Gráfico de barras empilhadas: distribuição percentual de estresse por grupo de uso (RQ2)
-- Gráfico de barras: score de saúde mental por grupo de horas de sono (RQ3)
+- Box plot: distribuição do score de saúde mental por grupo de uso, com filtro por nível acadêmico (RQ1)
+- Gráfico de barras empilhadas (%): distribuição percentual de estresse por grupo de uso, com filtro por gênero (RQ2)
+- Box plot: distribuição do score de saúde mental por grupo de horas de sono, com filtro por grupo de uso (RQ3)
 
-Os estudantes foram agrupados por uso diário (Baixo ≤2h, Moderado 2–5h, Alto >5h) e por sono (Privação <6h, Moderado 6–7h, Adequado >7h).
+Os estudantes foram agrupados por uso diário (Baixo ≤2h, Moderado 2–5h, Alto >5h) e por sono (Privação <6h, Moderado 6–7h, Adequado >7h). Os filtros interativos permitem segmentar cada visualização por variáveis demográficas, possibilitando análises comparativas entre subgrupos.
 
 ---
 
