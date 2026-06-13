@@ -11,6 +11,7 @@ df = pd.read_csv(CSV)
 STRESS_ORDER  = ['Low', 'Medium', 'High', 'Very High']
 STRESS_COLORS = {'Low': '#43A047', 'Medium': '#FDD835', 'High': '#FB8C00', 'Very High': '#E53935'}
 
+
 df['Usage_Group'] = pd.cut(
     df['Avg_Daily_Usage_Hours'], bins=[0, 2, 5, 24],
     labels=['Baixo (≤2h)', 'Moderado (2–5h)', 'Alto (>5h)']
