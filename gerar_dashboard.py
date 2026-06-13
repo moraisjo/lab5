@@ -58,16 +58,20 @@ def save(fig, name, filters=None, arrays=None):
 
 # ── Distribuição por Nível de Estresse ───────────────────
 counts_stress = df['Stress_Level'].value_counts().reindex(STRESS_ORDER)
+pct_stress = (counts_stress / len(df) * 100).round(1)
 fig = go.Figure(go.Bar(
     x=STRESS_ORDER, y=counts_stress.values,
     marker_color=[STRESS_COLORS[s] for s in STRESS_ORDER],
-    text=counts_stress.values, textposition='outside',
-    hovertemplate='<b>%{x}</b><br>Estudantes: %{y:,}<extra></extra>',
+    text=[f'{v:,} ({p:.0f}%)' for v, p in zip(counts_stress.values, pct_stress.values)],
+    textposition='outside',
+    customdata=pct_stress.values,
+    hovertemplate='<b>Nível de estresse: %{x}</b><br>Estudantes: %{y:,}<br>Percentual da amostra: %{customdata:.1f}%<extra></extra>',
 ))
 fig.update_layout(
-    title='Nível de Estresse',
-    xaxis_title='', yaxis_title='Nº de Estudantes',
-    yaxis_range=[0, counts_stress.max() * 1.22],
+    title='Distribuição por Nível de Estresse Autopercebido',
+    xaxis_title='Nível de estresse (do menor para o maior)',
+    yaxis_title='Número de estudantes',
+    yaxis_range=[0, counts_stress.max() * 1.35],
     showlegend=False,
 )
 save(fig, 'char_stress')
@@ -79,24 +83,30 @@ fig = go.Figure(go.Pie(
     hole=0.42,
     marker_colors=['#5C6BC0', '#E91E63', '#9C27B0', '#26C6DA'],
     textinfo='percent+label',
-    hovertemplate='<b>%{label}</b><br>%{value:,} estudantes (%{percent})<extra></extra>',
+    hovertemplate='<b>Gênero: %{label}</b><br>Total de estudantes: %{value:,}<br>Proporção na amostra: %{percent}<extra></extra>',
 ))
-fig.update_layout(title='Gênero', showlegend=False)
+fig.update_layout(title='Composição da Amostra por Gênero', showlegend=False)
 save(fig, 'char_gender')
 
 # ── Nível Acadêmico ───────────────────────────────────────
 acad_order_c = ['High School', 'Undergraduate', 'Graduate']
+acad_labels_pt = {'High School': 'Ensino Médio', 'Undergraduate': 'Graduação', 'Graduate': 'Pós-Graduação'}
 counts_acad  = df['Academic_Level'].value_counts().reindex(acad_order_c).dropna()
+pct_acad = (counts_acad / len(df) * 100).round(1)
 fig = go.Figure(go.Bar(
-    x=counts_acad.index, y=counts_acad.values,
+    x=[acad_labels_pt[k] for k in counts_acad.index],
+    y=counts_acad.values,
     marker_color=['#42A5F5', '#5C6BC0', '#3949AB'],
-    text=counts_acad.values, textposition='outside',
-    hovertemplate='<b>%{x}</b><br>Estudantes: %{y:,}<extra></extra>',
+    text=[f'{v:,} ({p:.0f}%)' for v, p in zip(counts_acad.values, pct_acad.values)],
+    textposition='outside',
+    customdata=pct_acad.values,
+    hovertemplate='<b>Nível: %{x}</b><br>Estudantes: %{y:,}<br>Percentual da amostra: %{customdata:.1f}%<extra></extra>',
 ))
 fig.update_layout(
-    title='Nível Acadêmico',
-    xaxis_title='', yaxis_title='Nº de Estudantes',
-    yaxis_range=[0, counts_acad.max() * 1.22],
+    title='Distribuição por Nível Acadêmico',
+    xaxis_title='Nível de escolaridade',
+    yaxis_title='Número de estudantes',
+    yaxis_range=[0, counts_acad.max() * 1.35],
     showlegend=False,
 )
 save(fig, 'char_academic')
@@ -107,43 +117,45 @@ fig = go.Figure()
 fig.add_trace(go.Histogram(
     x=df['Avg_Daily_Usage_Hours'], nbinsx=22,
     marker_color='#5C6BC0', opacity=0.88,
-    hovertemplate='%{x:.1f}h: %{y} estudantes<extra></extra>',
+    hovertemplate='<b>Faixa de uso: ~%{x:.1f}h/dia</b><br>Estudantes nessa faixa: %{y}<extra></extra>',
 ))
 fig.add_vline(x=med_usage, line_dash='dash', line_color='#E53935', line_width=2,
-              annotation_text=f'Mediana: {med_usage:.1f}h',
+              annotation_text=f'Mediana: {med_usage:.1f}h/dia<br>(50% usa até aqui)',
               annotation_position='top right',
               annotation_font_color='#E53935')
 fig.update_layout(
-    title='Uso Diário de Redes Sociais',
-    xaxis_title='Horas por Dia', yaxis_title='Nº de Estudantes',
+    title='Distribuição do Tempo Diário em Redes Sociais',
+    xaxis_title='Horas por dia dedicadas a redes sociais',
+    yaxis_title='Número de estudantes nessa faixa de uso',
     showlegend=False,
 )
 save(fig, 'char_hist')
 
 # ── Subgrupos: 3 métricas × nível de estresse ─────────────
 metrics_sub = [
-    ('Avg_Daily_Usage_Hours', 'Uso (h/dia)'),
-    ('Sleep_Hours_Per_Night',  'Sono (h/noite)'),
-    ('Mental_Health_Score',    'Score Saúde Mental'),
+    ('Avg_Daily_Usage_Hours', 'Uso Diário (h/dia)',   'Horas/dia em redes sociais'),
+    ('Sleep_Hours_Per_Night',  'Sono (h/noite)',       'Horas de sono por noite'),
+    ('Mental_Health_Score',    'Saúde Mental (0–10)', 'Score: 0=péssimo · 10=ótimo'),
 ]
 fig = make_subplots(rows=1, cols=3,
                     subplot_titles=[m[1] for m in metrics_sub],
-                    horizontal_spacing=0.08)
-for i, (col, label) in enumerate(metrics_sub, start=1):
+                    horizontal_spacing=0.12)
+for i, (col, label, ytitle) in enumerate(metrics_sub, start=1):
     meds = df.groupby('Stress_Level')[col].median().reindex(STRESS_ORDER)
     fig.add_trace(go.Bar(
         x=STRESS_ORDER, y=meds.values,
         marker_color=[STRESS_COLORS[s] for s in STRESS_ORDER],
         text=meds.round(1).values, textposition='outside',
         showlegend=False,
-        hovertemplate='<b>%{x}</b><br>Mediana: %{y:.2f}<extra></extra>',
+        hovertemplate=f'<b>Estresse: %{{x}}</b><br>{label} — mediana: %{{y:.2f}}<extra></extra>',
     ), row=1, col=i)
-    fig.update_yaxes(range=[0, meds.max() * 1.22], row=1, col=i)
+    fig.update_yaxes(range=[0, meds.max() * 1.30], title_text=ytitle, row=1, col=i)
+    fig.update_xaxes(title_text='Nível de estresse', row=1, col=i)
 fig.update_layout(
-    title_text='Métricas por Nível de Estresse (mediana)',
+    title_text='Métricas-chave por Nível de Estresse — valor mediano de cada grupo',
     font_family="'Segoe UI', Arial, sans-serif",
     plot_bgcolor='#F8F9FF', paper_bgcolor='#F8F9FF',
-    margin=dict(t=50, b=40, l=40, r=20),
+    margin=dict(t=55, b=55, l=55, r=20),
     hoverlabel=dict(bgcolor='white', font_size=13),
 )
 divs['char_subgroups'] = fig.to_html(
@@ -171,7 +183,11 @@ for i, acad in enumerate(acad_filters):
             visible=(i == 0),
             legendgroup=group,
             showlegend=(i == 0),
-            hovertemplate='<b>' + group + '</b><br>Score: %{y:.1f}<extra></extra>',
+            hovertemplate=(
+                '<b>Grupo de uso: ' + group + '</b><br>'
+                'Score de saúde mental: %{y:.1f}<br>'
+                '<i>Escala: 0 = péssima saúde mental · 10 = excelente</i><extra></extra>'
+            ),
         ))
 n1 = len(USAGE_ORDER)
 rq1_vis = []
@@ -180,9 +196,14 @@ for i in range(len(acad_filters)):
     for j in range(n1): row[i * n1 + j] = True
     rq1_vis.append(row)
 fig.update_layout(
-    yaxis_title='Score de Saúde Mental (0–10)',
-    xaxis=dict(showticklabels=False, title=''),
-    boxmode='group', legend_title='Grupo de Uso',
+    title=(
+        'Score de Saúde Mental por Intensidade de Uso de Redes Sociais<br>'
+        '<sub>Cada caixa: linha central = mediana · bordas = 1º e 3º quartil (Q1–Q3) · '
+        'bigodes = mín/máx · símbolo "×" = média aritmética</sub>'
+    ),
+    yaxis_title='Score de Saúde Mental (0 = péssima · 10 = excelente)',
+    xaxis=dict(showticklabels=False, title='Grupos de uso diário — ver legenda abaixo'),
+    boxmode='group', legend_title='Grupo de Uso Diário',
 )
 save(fig, 'rq1', acad_filters, rq1_vis)
 
@@ -204,7 +225,12 @@ for i, gender in enumerate(genders_filter):
             textposition='inside', textfont_color='white',
             visible=(i == 0),
             legendgroup=stress, showlegend=(i == 0),
-            hovertemplate='<b>%{x}</b><br>' + stress + ': %{y:.1f}%<extra></extra>',
+            hovertemplate=(
+                '<b>Grupo de uso: %{x}</b><br>'
+                'Nível de estresse: ' + stress + '<br>'
+                'Proporção: %{y:.1f}% dos estudantes desse grupo<br>'
+                '<i>Cada barra totaliza 100% do seu grupo de uso</i><extra></extra>'
+            ),
         ))
 n2 = len(STRESS_ORDER)
 rq2_vis = []
@@ -213,9 +239,15 @@ for i in range(len(genders_filter)):
     for j in range(n2): row[i * n2 + j] = True
     rq2_vis.append(row)
 fig.update_layout(
+    title=(
+        'Distribuição dos Níveis de Estresse por Grupo de Uso Diário<br>'
+        '<sub>Cada barra empilhada soma 100% dos estudantes daquele grupo de uso. '
+        'Cores: verde=baixo · amarelo=médio · laranja=alto · vermelho=muito alto</sub>'
+    ),
     barmode='stack',
-    xaxis_title='Grupo de Uso Diário', yaxis_title='Proporção (%)',
-    yaxis_range=[0, 108], legend_title='Nível de Estresse',
+    xaxis_title='Grupo de uso diário de redes sociais',
+    yaxis_title='Proporção de estudantes no grupo (%)',
+    yaxis_range=[0, 112], legend_title='Nível de Estresse',
 )
 save(fig, 'rq2', genders_filter, rq2_vis)
 
@@ -233,7 +265,11 @@ for i, usage in enumerate(usage_filters_rq3):
             boxmean=True,
             visible=(i == 0),
             legendgroup=group, showlegend=(i == 0),
-            hovertemplate='<b>' + group + '</b><br>Score: %{y:.1f}<extra></extra>',
+            hovertemplate=(
+                '<b>Grupo de sono: ' + group + '</b><br>'
+                'Score de saúde mental: %{y:.1f}<br>'
+                '<i>Escala: 0 = péssima saúde mental · 10 = excelente</i><extra></extra>'
+            ),
         ))
 n3 = len(SLEEP_ORDER)
 rq3_vis = []
@@ -242,9 +278,14 @@ for i in range(len(usage_filters_rq3)):
     for j in range(n3): row[i * n3 + j] = True
     rq3_vis.append(row)
 fig.update_layout(
-    yaxis_title='Score de Saúde Mental (0–10)',
-    xaxis=dict(showticklabels=False, title=''),
-    boxmode='group', legend_title='Grupo de Sono',
+    title=(
+        'Score de Saúde Mental por Grupo de Horas de Sono<br>'
+        '<sub>Cada caixa: linha central = mediana · bordas = 1º e 3º quartil (Q1–Q3) · '
+        'bigodes = mín/máx · símbolo "×" = média aritmética</sub>'
+    ),
+    yaxis_title='Score de Saúde Mental (0 = péssima · 10 = excelente)',
+    xaxis=dict(showticklabels=False, title='Grupos de sono — ver legenda abaixo'),
+    boxmode='group', legend_title='Horas de Sono por Noite',
 )
 save(fig, 'rq3', usage_filters_rq3, rq3_vis)
 
@@ -495,13 +536,13 @@ HTML = f"""<!DOCTYPE html>
     </div>
     <div class="divider"></div>
     <div>
-      <p class="sec-title">Score mediano por grupo</p>
+      <p class="sec-title">Score mediano de saúde mental (0–10) por grupo de uso</p>
       {rq1_stats}
     </div>
     <div class="divider"></div>
     <div class="insight-card">
       <p class="sec-title" style="margin-bottom:5px">&#128161; Insight principal</p>
-      <p class="insight-text">Estudantes com uso <strong>alto (&gt;5h/dia)</strong> apresentam score mediano de saúde mental <strong>inferior</strong> ao grupo de uso baixo — evidência de associação negativa entre tempo de uso e bem-estar.</p>
+      <p class="insight-text">Estudantes com uso <strong>alto (&gt;5h/dia)</strong> apresentam score mediano de saúde mental <strong>visivelmente inferior</strong> ao grupo de uso baixo (≤2h). As caixas do gráfico mostram que tanto a mediana quanto todo o intervalo interquartil (Q1–Q3) se deslocam para baixo conforme o uso aumenta — evidência de associação negativa entre tempo em redes sociais e bem-estar mental.</p>
     </div>
   </div>
   <div class="chart-area">
@@ -525,13 +566,13 @@ HTML = f"""<!DOCTYPE html>
     </div>
     <div class="divider"></div>
     <div>
-      <p class="sec-title">% estresse alto ou muito alto</p>
+      <p class="sec-title">% com estresse Alto ou Muito Alto por grupo de uso</p>
       {rq2_stats}
     </div>
     <div class="divider"></div>
     <div class="insight-card">
       <p class="sec-title" style="margin-bottom:5px">&#128161; Insight principal</p>
-      <p class="insight-text">A proporção de estresse <strong>High</strong> e <strong>Very High</strong> cresce progressivamente com o uso de redes sociais — padrão consistente em todos os gêneros.</p>
+      <p class="insight-text">A proporção de estudantes com estresse <strong>Alto</strong> ou <strong>Muito Alto</strong> cresce de forma progressiva conforme aumenta o tempo em redes sociais. No gráfico, as faixas vermelha e laranja (topo das barras) ocupam cada vez mais espaço da esquerda para a direita. O padrão se repete ao filtrar por gênero, indicando que o efeito não é específico de um subgrupo.</p>
     </div>
   </div>
   <div class="chart-area">
@@ -555,13 +596,13 @@ HTML = f"""<!DOCTYPE html>
     </div>
     <div class="divider"></div>
     <div>
-      <p class="sec-title">Score mediano por grupo de sono</p>
+      <p class="sec-title">Score mediano de saúde mental (0–10) por grupo de sono</p>
       {rq3_stats}
     </div>
     <div class="divider"></div>
     <div class="insight-card">
       <p class="sec-title" style="margin-bottom:5px">&#128161; Insight principal</p>
-      <p class="insight-text">Estudantes com sono <strong>adequado (&gt;7h)</strong> registram os maiores scores. O padrão se mantém mesmo filtrando por grupo de uso — dormir bem é benéfico independentemente do tempo em redes sociais.</p>
+      <p class="insight-text">Estudantes com sono <strong>adequado (&gt;7h/noite)</strong> registram os maiores scores de saúde mental, enquanto o grupo em <strong>privação (&lt;6h)</strong> concentra os menores valores. As caixas do gráfico se deslocam para cima conforme as horas de sono aumentam. O padrão se mantém mesmo ao filtrar pelo grupo de uso de redes sociais — dormir bem protege a saúde mental independentemente do tempo de tela.</p>
     </div>
   </div>
   <div class="chart-area">
